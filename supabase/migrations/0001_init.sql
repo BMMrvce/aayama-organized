@@ -65,6 +65,7 @@ create table meetings (
   end_time timestamptz not null,
   location text,
   attendees text[] not null default '{}',
+  priority text check (priority in ('low', 'medium', 'high', 'urgent')),
   created_at timestamptz not null default now()
 );
 

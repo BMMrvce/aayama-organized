@@ -91,13 +91,37 @@ export function BlockEditor({ note }: { note: Note }) {
     focusBlock(block.id)
   }
 
-  function handleSlashKeyDown(block: NoteBlock, e: KeyboardEvent) {
-    if (slashBlockId !== block.id) return
-    const matches = matchSlashCommands(block.content.slice(1).toLowerCase())
-    if (e.key === 'Escape') { e.preventDefault(); setSlashBlockId(null); return }
-    if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, Math.max(matches.length - 1, 0))); return }
-    if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)); return }
-    if (e.key === 'Enter' && matches.length > 0) { e.preventDefault(); applySlashCommand(block, matches[highlight] ?? matches[0]); return }
+  /** Inserts a new block right after `afterId` and focuses it — used for Enter-to-split. */
+  function insertBlockAfter(afterId: string, type: NoteBlock['type']) {
+    const idx = note.blocks.findIndex((b) => b.id === afterId)
+    const newBlock: NoteBlock = { id: crypto.randomUUID(), type, content: '', checked: false }
+    const blocks = [...note.blocks]
+    blocks.splice(idx + 1, 0, newBlock)
+    setBlocks(blocks)
+    focusBlock(newBlock.id)
+  }
+
+  /**
+   * Enter creates a new block below (continuing the same type for list /
+   * checklist items, dropping to plain text after a heading) — Shift+Enter
+   * inserts a line break within the current block instead, matching
+   * Notion/AppFlowy conventions. When the "/" command menu is open for this
+   * block, Enter/Escape/arrows control that menu instead.
+   */
+  function handleBlockKeyDown(block: NoteBlock, e: KeyboardEvent) {
+    if (slashBlockId === block.id) {
+      const matches = matchSlashCommands(block.content.slice(1).toLowerCase())
+      if (e.key === 'Escape') { e.preventDefault(); setSlashBlockId(null); return }
+      if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, Math.max(matches.length - 1, 0))); return }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)); return }
+      if (e.key === 'Enter' && matches.length > 0) { e.preventDefault(); applySlashCommand(block, matches[highlight] ?? matches[0]); return }
+      return
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      const nextType = block.type === 'heading' ? 'paragraph' : block.type
+      insertBlockAfter(block.id, nextType)
+    }
   }
 
   function SlashMenu({ block }: { block: NoteBlock }) {
@@ -133,7 +157,7 @@ export function BlockEditor({ note }: { note: Note }) {
                 ref={(el) => { inputRefs.current[b.id] = el }}
                 value={b.content}
                 onChange={(e) => handleTextChange(b, e.target.value)}
-                onKeyDown={(e) => handleSlashKeyDown(b, e)}
+                onKeyDown={(e) => handleBlockKeyDown(b, e)}
                 placeholder={`Heading ${b.level ?? 1}`}
                 className={cx('w-full bg-transparent font-semibold outline-none', HEADING_SIZE[b.level ?? 1])}
               />
@@ -143,7 +167,7 @@ export function BlockEditor({ note }: { note: Note }) {
                 ref={(el) => { inputRefs.current[b.id] = el }}
                 value={b.content}
                 onChange={(e) => handleTextChange(b, e.target.value)}
-                onKeyDown={(e) => handleSlashKeyDown(b, e)}
+                onKeyDown={(e) => handleBlockKeyDown(b, e)}
                 placeholder="Write something, or type / for commands…"
                 rows={Math.max(1, b.content.split('\n').length)}
                 className="w-full resize-none bg-transparent text-sm leading-relaxed outline-none"
@@ -156,7 +180,7 @@ export function BlockEditor({ note }: { note: Note }) {
                   ref={(el) => { inputRefs.current[b.id] = el }}
                   value={b.content}
                   onChange={(e) => handleTextChange(b, e.target.value)}
-                  onKeyDown={(e) => handleSlashKeyDown(b, e)}
+                  onKeyDown={(e) => handleBlockKeyDown(b, e)}
                   placeholder="List item"
                   className="flex-1 bg-transparent text-sm outline-none"
                 />
@@ -169,7 +193,7 @@ export function BlockEditor({ note }: { note: Note }) {
                   ref={(el) => { inputRefs.current[b.id] = el }}
                   value={b.content}
                   onChange={(e) => handleTextChange(b, e.target.value)}
-                  onKeyDown={(e) => handleSlashKeyDown(b, e)}
+                  onKeyDown={(e) => handleBlockKeyDown(b, e)}
                   placeholder="To-do"
                   className={cx('flex-1 bg-transparent text-sm outline-none', b.checked && 'text-[var(--color-text-faint)] line-through')}
                 />

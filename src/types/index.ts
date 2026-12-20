@@ -74,6 +74,7 @@ export interface Meeting {
   location?: string
   attendees: string[]
   noteIds: string[]
+  priority?: TaskPriority
   createdAt: string
 }
 
