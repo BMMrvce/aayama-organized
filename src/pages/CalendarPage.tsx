@@ -3,6 +3,7 @@ import {
 } from 'date-fns'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAppStore } from '@/data/store'
 import { MonthView } from '@/components/calendar/MonthView'
 import { TimeGridView } from '@/components/calendar/TimeGridView'
@@ -13,12 +14,26 @@ import type { Meeting, Task } from '@/types'
 
 type ViewMode = 'month' | 'week' | 'day'
 
+interface CalendarNavState { date?: string; view?: ViewMode }
+
 export function CalendarPage() {
   const activeWorkspaceId = useAppStore((s) => s.activeWorkspaceId)
-  const [view, setView] = useState<ViewMode>('month')
-  const [cursor, setCursor] = useState(new Date())
+  const location = useLocation()
+  const navState = location.state as CalendarNavState | null
+  const [view, setView] = useState<ViewMode>(navState?.view ?? 'month')
+  const [cursor, setCursor] = useState(navState?.date ? new Date(navState.date) : new Date())
   const [selected, setSelected] = useState<{ task?: Task; meeting?: Meeting } | null>(null)
   const { openTask, openMeeting } = useQuickCreate()
+
+  // Re-apply the target date/view whenever navigated here again with new state
+  // (e.g. clicking a different day in the Weekly Overview widget while already on this page).
+  const navKey = `${navState?.date ?? ''}|${navState?.view ?? ''}`
+  const [appliedNavKey, setAppliedNavKey] = useState(navKey)
+  if (navKey !== appliedNavKey && navState?.date) {
+    setAppliedNavKey(navKey)
+    setCursor(new Date(navState.date))
+    if (navState.view) setView(navState.view)
+  }
 
   function navigate(dir: -1 | 1) {
     if (view === 'month') setCursor((c) => (dir === 1 ? addMonths(c, 1) : subMonths(c, 1)))
