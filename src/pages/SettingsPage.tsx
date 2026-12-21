@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import { Check } from 'lucide-react'
 import { useAppStore, DEFAULT_SHORTCUTS, SHORTCUT_LABELS } from '@/data/store'
 import { isSupabaseConfigured } from '@/lib/supabase'
+import { isGoogleOAuthConfigured } from '@/lib/googleAuth'
+import { connectYouTube } from '@/lib/youtubeConnect'
 import { cx } from '@/lib/utils'
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -12,7 +15,9 @@ export function SettingsPage() {
     workingHours, updateWorkingHours, moduleVisibility, setModuleVisible,
     shortcuts, updateShortcut, resetShortcuts,
     workUpdateRecipients, workUpdateCc, updateWorkUpdateSettings, reportsEnabled, setReportsEnabled,
+    youtubeConnection, disconnectYouTube,
   } = useAppStore()
+  const [connectingYouTube, setConnectingYouTube] = useState(false)
 
   const SECTIONS: { key: Section; label: string }[] = [
     { key: 'general', label: 'General' },
@@ -115,6 +120,27 @@ export function SettingsPage() {
                 <button className="rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-surface-sunken)]">Connect</button>
               </div>
             ))}
+            <div className="flex items-center justify-between rounded-md border border-[var(--color-border)] px-3 py-2 text-sm">
+              <div>
+                <p>YouTube (OAuth)</p>
+                {youtubeConnection?.connected ? (
+                  <p className="text-[11px] text-[var(--color-text-faint)]"><Check size={10} className="mr-0.5 inline text-[var(--color-completed)]" />{youtubeConnection.channelTitle ?? 'Connected'}</p>
+                ) : !isGoogleOAuthConfigured && (
+                  <p className="text-[11px] text-[var(--color-text-faint)]">Real authorization requires VITE_GOOGLE_CLIENT_ID, not configured on this deployment yet.</p>
+                )}
+              </div>
+              {youtubeConnection?.connected ? (
+                <button onClick={disconnectYouTube} className="rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-surface-sunken)]">Disconnect</button>
+              ) : (
+                <button
+                  onClick={async () => { setConnectingYouTube(true); try { await connectYouTube() } catch { /* surfaced in Learning/Dashboard widgets */ } finally { setConnectingYouTube(false) } }}
+                  disabled={connectingYouTube || !isGoogleOAuthConfigured}
+                  className="rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-surface-sunken)] disabled:opacity-50"
+                >
+                  {connectingYouTube ? 'Connecting…' : 'Connect'}
+                </button>
+              )}
+            </div>
           </div>
         )}
 

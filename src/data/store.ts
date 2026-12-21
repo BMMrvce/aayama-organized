@@ -13,7 +13,7 @@ import { persist } from 'zustand/middleware'
 import type {
   EmailAccount, EmailFolder, EmailMessage, HydrationLog, LearningResource, Meeting,
   MoneyEntry, Note, NoteBlock, Project, ProjectColor, Task, WorkingHoursConfig,
-  Workspace, YouTubeVideo,
+  Workspace, YouTubeConnection, YouTubeVideo,
 } from '@/types'
 import { PROJECT_COLORS } from '@/types'
 import {
@@ -35,6 +35,7 @@ interface AppState {
   emailAccounts: EmailAccount[]
   emails: EmailMessage[]
   youtubeVideos: YouTubeVideo[]
+  youtubeConnection: YouTubeConnection | null
   learningResources: LearningResource[]
   moneyEntries: MoneyEntry[]
   hydrationLogs: HydrationLog[]
@@ -73,8 +74,13 @@ interface AppState {
   markEmailRead: (id: string) => void
   addEmail: (e: Partial<EmailMessage> & { folder: EmailFolder; subject: string }) => EmailMessage
 
-  addYouTubeVideo: (url: string, title?: string) => YouTubeVideo
+  addYouTubeVideo: (v: Partial<YouTubeVideo> & { url: string; videoId: string }) => YouTubeVideo
   updateYouTubeVideo: (id: string, patch: Partial<YouTubeVideo>) => void
+  deleteYouTubeVideo: (id: string) => void
+  connectYouTube: (conn: YouTubeConnection) => void
+  disconnectYouTube: () => void
+  /** Adds new videos found in a synced playlist and refreshes metadata on ones already known, without clobbering local progress/status/notes. */
+  upsertYouTubeVideos: (playlistId: string, videos: { videoId: string; title: string; channelTitle?: string; thumbnailUrl?: string; durationSeconds?: number }[]) => void
 
   addMoneyEntry: (e: Partial<MoneyEntry> & { type: MoneyEntry['type']; amount: number; category: string }) => MoneyEntry
   logHydration: () => void
@@ -124,6 +130,7 @@ const initialDemoState = {
   emailAccounts: seedEmailAccounts,
   emails: seedEmails,
   youtubeVideos: seedYouTubeVideos,
+  youtubeConnection: null,
   learningResources: seedLearningResources,
   moneyEntries: seedMoneyEntries,
   hydrationLogs: seedHydrationLogs,
@@ -225,9 +232,9 @@ export const useAppStore = create<AppState>()(
         return message
       },
 
-      addYouTubeVideo: (url, title) => {
+      addYouTubeVideo: (v) => {
         const video: YouTubeVideo = {
-          id: uid(), url, title: title ?? url, status: 'unwatched', addedAt: now(),
+          id: uid(), workspaceId: get().activeWorkspaceId, status: 'unwatched', addedAt: now(), title: v.url, ...v,
         }
         set({ youtubeVideos: [...get().youtubeVideos, video] })
         return video
@@ -235,6 +242,29 @@ export const useAppStore = create<AppState>()(
       updateYouTubeVideo: (id, patch) => set({
         youtubeVideos: get().youtubeVideos.map((v) => (v.id === id ? { ...v, ...patch } : v)),
       }),
+      deleteYouTubeVideo: (id) => set({ youtubeVideos: get().youtubeVideos.filter((v) => v.id !== id) }),
+      connectYouTube: (conn) => set({ youtubeConnection: conn }),
+      disconnectYouTube: () => set({ youtubeConnection: null }),
+      upsertYouTubeVideos: (playlistId, videos) => {
+        const existing = get().youtubeVideos
+        const byVideoId = new Map(existing.map((v) => [v.videoId, v]))
+        const merged = videos.map((fetched) => {
+          const found = byVideoId.get(fetched.videoId)
+          if (found) {
+            return {
+              ...found, title: fetched.title, channelTitle: fetched.channelTitle,
+              thumbnailUrl: fetched.thumbnailUrl, durationSeconds: fetched.durationSeconds, playlistId,
+            }
+          }
+          const video: YouTubeVideo = {
+            id: uid(), workspaceId: get().activeWorkspaceId, url: `https://www.youtube.com/watch?v=${fetched.videoId}`,
+            status: 'unwatched', addedAt: now(), playlistId, ...fetched,
+          }
+          return video
+        })
+        const untouched = existing.filter((v) => v.playlistId !== playlistId)
+        set({ youtubeVideos: [...untouched, ...merged] })
+      },
 
       addMoneyEntry: (e) => {
         const entry: MoneyEntry = { id: uid(), currency: 'USD', date: now().slice(0, 10), ...e }

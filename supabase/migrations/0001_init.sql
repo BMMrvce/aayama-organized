@@ -124,12 +124,28 @@ create table emails (
 create table youtube_videos (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references workspaces(id) on delete cascade,
+  video_id text not null, -- the raw YouTube video ID, for embedding/API calls
+  playlist_id text, -- the synced YouTube playlist this video came from, if any
   url text not null,
   title text,
+  channel_title text,
   thumbnail_url text,
+  duration_seconds integer,
+  progress_seconds integer,
   status text not null default 'unwatched' check (status in ('unwatched', 'in_progress', 'watched')),
   note_id uuid references notes(id) on delete set null,
-  added_at timestamptz not null default now()
+  added_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+
+-- One connected Google account (and its synced "AAYAMA" playlist) per workspace.
+-- Access/refresh tokens are never stored here — the YouTube integration authenticates
+-- client-side via Google Identity Services, so no server-side credential table is needed.
+create table youtube_connections (
+  workspace_id uuid primary key references workspaces(id) on delete cascade,
+  channel_title text,
+  playlist_id text,
+  last_synced_at timestamptz
 );
 
 create table learning_resources (
@@ -189,6 +205,7 @@ alter table notes enable row level security;
 alter table email_accounts enable row level security;
 alter table emails enable row level security;
 alter table youtube_videos enable row level security;
+alter table youtube_connections enable row level security;
 alter table learning_resources enable row level security;
 alter table money_entries enable row level security;
 alter table hydration_logs enable row level security;
@@ -222,6 +239,10 @@ create policy "owns via workspace" on emails for all
   with check (workspace_id in (select id from workspaces where owner_id = auth.uid()));
 
 create policy "owns via workspace" on youtube_videos for all
+  using (workspace_id in (select id from workspaces where owner_id = auth.uid()))
+  with check (workspace_id in (select id from workspaces where owner_id = auth.uid()));
+
+create policy "owns via workspace" on youtube_connections for all
   using (workspace_id in (select id from workspaces where owner_id = auth.uid()))
   with check (workspace_id in (select id from workspaces where owner_id = auth.uid()));
 

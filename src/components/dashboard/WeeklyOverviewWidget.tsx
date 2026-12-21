@@ -1,6 +1,6 @@
 import { addDays, format, isSameDay, isWithinInterval, startOfWeek } from 'date-fns'
 import { CalendarDays, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/data/store'
 import { cx, formatTime } from '@/lib/utils'
@@ -10,6 +10,7 @@ export function WeeklyOverviewWidget({ workspaceId }: { workspaceId: string }) {
   const { tasks, meetings, workingHours } = useAppStore()
   const navigate = useNavigate()
   const [selected, setSelected] = useState<Date | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 })
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
 
@@ -52,6 +53,17 @@ export function WeeklyOverviewWidget({ workspaceId }: { workspaceId: string }) {
     navigate('/calendar', { state: { date: date.toISOString(), view } })
   }
 
+  useEffect(() => {
+    if (!selected) return
+    function handlePointerDown(e: MouseEvent) {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        setSelected(null)
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    return () => document.removeEventListener('mousedown', handlePointerDown)
+  }, [selected])
+
   return (
     <div className="relative flex h-full flex-col gap-2.5">
       <div className="flex items-center justify-between">
@@ -83,27 +95,13 @@ export function WeeklyOverviewWidget({ workspaceId }: { workspaceId: string }) {
         ))}
       </div>
 
-      <div className="space-y-1 text-xs">
-        <div className="flex justify-between"><span className="text-[var(--color-text-muted)]">Upcoming deadlines</span><span className="font-medium">{perDay.reduce((s, d) => s + d.deadlines, 0)}</span></div>
-        <div className="flex justify-between"><span className="text-[var(--color-text-muted)]">Overloaded days</span><span className="font-medium">{perDay.filter((d) => d.overloaded).length}</span></div>
-      </div>
-
-      <div>
-        <div className="mb-1 flex justify-between text-xs text-[var(--color-text-muted)]">
-          <span>Weekly completion</span><span className="font-medium text-[var(--color-text)]">{completionPct}%</span>
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-sunken)]">
-          <div className="h-full rounded-full bg-[var(--color-completed)]" style={{ width: `${completionPct}%` }} />
-        </div>
-      </div>
-
       {selected && selectedDay && (
-        <div className="absolute inset-0 z-10 flex flex-col rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3 shadow-lg">
+        <div ref={panelRef} className="flex flex-col rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-sunken)] p-3">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-semibold">{format(selected, 'EEEE, MMM d')}</p>
             <button onClick={() => setSelected(null)}><X size={14} /></button>
           </div>
-          <div className="flex-1 space-y-1 overflow-y-auto">
+          <div className="space-y-1">
             {selectedDay.meetings.map((m) => (
               <div key={m.id} className="flex items-center gap-2 rounded-md bg-[var(--color-meeting-bg)] px-2 py-1 text-xs">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-meeting)]" />
@@ -124,11 +122,29 @@ export function WeeklyOverviewWidget({ workspaceId }: { workspaceId: string }) {
           </div>
           <button
             onClick={() => openInCalendar(selected, 'day')}
-            className="mt-2 flex items-center justify-center gap-1 rounded-md border border-[var(--color-border)] py-1.5 text-xs font-medium hover:bg-[var(--color-surface-sunken)]"
+            className="mt-2 flex items-center justify-center gap-1 rounded-md border border-[var(--color-border)] py-1.5 text-xs font-medium hover:bg-[var(--color-surface)]"
           >
             <CalendarDays size={13} /> Open in Calendar
           </button>
         </div>
+      )}
+
+      {!selected && (
+        <>
+          <div className="space-y-1 text-xs">
+            <div className="flex justify-between"><span className="text-[var(--color-text-muted)]">Upcoming deadlines</span><span className="font-medium">{perDay.reduce((s, d) => s + d.deadlines, 0)}</span></div>
+            <div className="flex justify-between"><span className="text-[var(--color-text-muted)]">Overloaded days</span><span className="font-medium">{perDay.filter((d) => d.overloaded).length}</span></div>
+          </div>
+
+          <div>
+            <div className="mb-1 flex justify-between text-xs text-[var(--color-text-muted)]">
+              <span>Weekly completion</span><span className="font-medium text-[var(--color-text)]">{completionPct}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-surface-sunken)]">
+              <div className="h-full rounded-full bg-[var(--color-completed)]" style={{ width: `${completionPct}%` }} />
+            </div>
+          </div>
+        </>
       )}
     </div>
   )

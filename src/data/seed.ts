@@ -150,8 +150,16 @@ export const seedEmails: EmailMessage[] = [
 ]
 
 export const seedYouTubeVideos: YouTubeVideo[] = [
-  { id: 'yt-1', url: 'https://youtube.com/watch?v=demo1', title: 'System design fundamentals', status: 'in_progress', addedAt: iso(today) },
-  { id: 'yt-2', url: 'https://youtube.com/watch?v=demo2', title: 'Postgres indexing deep dive', status: 'unwatched', addedAt: iso(today) },
+  {
+    id: 'yt-1', workspaceId: 'ws-personal', videoId: 'dQw4w9WgXcQ', url: 'https://youtube.com/watch?v=dQw4w9WgXcQ',
+    title: 'System design fundamentals', channelTitle: 'Demo Channel', durationSeconds: 1823, progressSeconds: 410,
+    status: 'in_progress', addedAt: iso(today),
+  },
+  {
+    id: 'yt-2', workspaceId: 'ws-personal', videoId: 'M7lc1UVf-VE', url: 'https://youtube.com/watch?v=M7lc1UVf-VE',
+    title: 'Postgres indexing deep dive', channelTitle: 'Demo Channel', durationSeconds: 2640,
+    status: 'unwatched', addedAt: iso(today),
+  },
 ]
 
 export const seedLearningResources: LearningResource[] = [

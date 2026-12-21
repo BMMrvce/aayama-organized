@@ -136,12 +136,27 @@ export interface EmailMessage {
 
 export interface YouTubeVideo {
   id: string
+  workspaceId: string
+  /** The raw YouTube video ID (e.g. "dQw4w9WgXcQ"), used for embedding/API calls. */
+  videoId: string
+  playlistId?: string
   url: string
   title: string
+  channelTitle?: string
   thumbnailUrl?: string
+  durationSeconds?: number
+  progressSeconds?: number
   status: 'unwatched' | 'in_progress' | 'watched'
   noteId?: string
   addedAt: string
+  completedAt?: string
+}
+
+export interface YouTubeConnection {
+  connected: boolean
+  channelTitle?: string
+  playlistId?: string
+  lastSyncedAt?: string
 }
 
 export interface LearningResource {

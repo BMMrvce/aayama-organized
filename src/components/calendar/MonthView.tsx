@@ -7,12 +7,13 @@ import { ProjectDot } from '@/components/shared/ProjectBadge'
 import type { Meeting, Task } from '@/types'
 
 export function MonthView({
-  month, workspaceId, onSelectEvent, onCreateAt,
+  month, workspaceId, onSelectEvent, onCreateAt, onSelectDay,
 }: {
   month: Date
   workspaceId: string
   onSelectEvent: (e: { task?: Task; meeting?: Meeting }) => void
   onCreateAt: (date: Date) => void
+  onSelectDay: (date: Date) => void
 }) {
   const { tasks, meetings } = useAppStore()
   const days = eachDayOfInterval({
@@ -33,20 +34,21 @@ export function MonthView({
           return (
             <div
               key={d.toISOString()}
+              onClick={() => onSelectDay(d)}
               onDoubleClick={() => onCreateAt(d)}
-              className={cx('flex flex-col gap-0.5 border-b border-r border-[var(--color-border)] p-1.5', !isSameMonth(d, month) && 'bg-[var(--color-surface-muted)]')}
+              className={cx('flex cursor-pointer flex-col gap-0.5 border-b border-r border-[var(--color-border)] p-1.5 hover:bg-[var(--color-surface-sunken)]', !isSameMonth(d, month) && 'bg-[var(--color-surface-muted)]')}
             >
               <span className={cx('text-xs', isSameDay(d, new Date()) ? 'flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-accent)] font-semibold text-[var(--color-surface)]' : 'text-[var(--color-text-muted)]')}>
                 {format(d, 'd')}
               </span>
               <div className="flex-1 space-y-0.5 overflow-hidden">
                 {dayMeetings.slice(0, 2).map((m) => (
-                  <button key={m.id} onClick={() => onSelectEvent({ meeting: m })} className="flex w-full items-center gap-1 truncate rounded bg-[var(--color-meeting-bg)] px-1 py-0.5 text-left text-[10px] text-[var(--color-meeting)]">
+                  <button key={m.id} onClick={(e) => { e.stopPropagation(); onSelectEvent({ meeting: m }) }} className="flex w-full items-center gap-1 truncate rounded bg-[var(--color-meeting-bg)] px-1 py-0.5 text-left text-[10px] text-[var(--color-meeting)]">
                     <span className="truncate">{formatTime(m.start)} {m.title}</span>
                   </button>
                 ))}
                 {dayTasks.slice(0, 2).map((t) => (
-                  <button key={t.id} onClick={() => onSelectEvent({ task: t })} className={cx('flex w-full items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[10px]', t.status === 'done' ? 'bg-[var(--color-completed-bg)] text-[var(--color-completed)]' : 'bg-[var(--color-task-bg)] text-[var(--color-task)]')}>
+                  <button key={t.id} onClick={(e) => { e.stopPropagation(); onSelectEvent({ task: t }) }} className={cx('flex w-full items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[10px]', t.status === 'done' ? 'bg-[var(--color-completed-bg)] text-[var(--color-completed)]' : 'bg-[var(--color-task-bg)] text-[var(--color-task)]')}>
                     <ProjectDot projectId={t.projectId} />
                     <span className="truncate">{t.title}</span>
                   </button>
