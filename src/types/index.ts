@@ -195,3 +195,35 @@ export interface WorkingHoursConfig {
   breaks: { start: string; end: string }[]
   timezone: string
 }
+
+export interface Habit {
+  id: string
+  workspaceId: string
+  name: string
+  createdAt: string
+}
+
+/** One row per day a habit was completed; absence of a row means "not done." */
+export interface HabitLog {
+  id: string
+  habitId: string
+  date: string // YYYY-MM-DD
+}
+
+export type Mood = 1 | 2 | 3 | 4 | 5
+
+/** At most one per calendar day. */
+export interface MoodEntry {
+  id: string
+  workspaceId: string
+  date: string // YYYY-MM-DD
+  mood: Mood
+}
+
+/** At most one per calendar day — "the one thing you got done today." */
+export interface Accomplishment {
+  id: string
+  workspaceId: string
+  date: string // YYYY-MM-DD
+  text: string
+}

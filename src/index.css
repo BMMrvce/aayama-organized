@@ -21,6 +21,19 @@
   --color-project-7: #c9c3ea;
   --color-project-8: #d7dba0;
 
+  /* Pastel workspace palette — one hue per workspace type, used anywhere the
+     UI needs to say "which workspace is this" at a glance (sidebar accents,
+     active nav state, calendar header). Paired with white/near-white
+     surfaces everywhere else, so these stay accents, not a full retheme. */
+  --color-workspace-professional: #a7c7e8;
+  --color-workspace-professional-bg: #eef5fc;
+  --color-workspace-personal: #f0b8ad;
+  --color-workspace-personal-bg: #fdf0ed;
+  --color-workspace-learning: #b9ddc0;
+  --color-workspace-learning-bg: #eef9f0;
+
+  --font-retro: "Righteous", ui-sans-serif, system-ui, sans-serif;
+
   /* Neutral surface system */
   --color-surface: #ffffff;
   --color-surface-muted: #fafafa;
@@ -72,8 +85,15 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-* {
-  border-color: var(--color-border);
+/* Tailwind wraps its own utilities in cascade layers; an unlayered rule here
+   would beat every `border-*` color utility in the app regardless of
+   specificity (unlayered always wins over layered). Putting this in the
+   same `base` layer Tailwind uses keeps it as just a default, so a more
+   specific utility (e.g. a pastel workspace/project border) still wins. */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
 }
 
 ::-webkit-scrollbar {

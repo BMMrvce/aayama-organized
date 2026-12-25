@@ -1,11 +1,12 @@
 import {
-  BookOpen, Calendar, FolderKanban, Inbox, LayoutDashboard, Search, Settings,
-  StickyNote, Wallet, CalendarDays,
+  BookOpen, Calendar, FolderKanban, Inbox, LayoutDashboard, LogOut, Search, Settings,
+  StickyNote, Wallet, CalendarDays, Smile,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { useAppStore } from '@/data/store'
-import { cx } from '@/lib/utils'
+import { cx, workspaceColorClasses } from '@/lib/utils'
 import { useGlobalSearch } from '@/components/search/GlobalSearchProvider'
+import { getCurrentSession, isSupabaseConfigured, signOutUser } from '@/lib/supabaseAuth'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true, moduleKey: null },
@@ -16,24 +17,34 @@ const NAV = [
   { to: '/notes', label: 'Notes', icon: StickyNote, moduleKey: 'notes' },
   { to: '/learning', label: 'Learning', icon: BookOpen, moduleKey: 'learning' },
   { to: '/money', label: 'Money', icon: Wallet, moduleKey: 'money' },
+  { to: '/habits', label: 'Habits', icon: Smile, moduleKey: 'habits' },
 ] as const
 
-const WORKSPACES: { id: string; label: string }[] = [
-  { id: 'ws-professional', label: 'Professional' },
-  { id: 'ws-personal', label: 'Personal' },
-  { id: 'ws-learning', label: 'Learning' },
-]
+const WORKSPACE_LABELS: Record<string, string> = {
+  professional: 'Professional', personal: 'Personal', learning: 'Learning',
+}
+
+async function handleSignOut() {
+  await signOutUser()
+  useAppStore.persist.clearStorage()
+}
 
 export function Sidebar() {
   const activeWorkspaceId = useAppStore((s) => s.activeWorkspaceId)
   const setActiveWorkspace = useAppStore((s) => s.setActiveWorkspace)
-  const moduleVisibility = useAppStore((s) => s.moduleVisibility)
+  const moduleVisibility = useAppStore((s) => s.moduleVisibility[s.activeWorkspaceId])
+  const workspaces = useAppStore((s) => s.workspaces)
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId)
+  const wc = workspaceColorClasses(activeWorkspace?.type ?? 'professional')
   const { open } = useGlobalSearch()
+  const session = isSupabaseConfigured ? getCurrentSession() : null
+  const userEmail = session?.user.email ?? 'bmmadhuchandra@cfoverseglobal.com'
+  const userInitials = userEmail.slice(0, 2).toUpperCase()
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-[var(--color-border)] bg-[var(--color-surface)]">
+    <aside className={cx('flex h-full w-60 shrink-0 flex-col border-r-4 bg-[var(--color-surface)] transition-colors', wc.border)}>
       <div className="flex items-center gap-2 px-4 py-4">
-        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--color-accent)] text-sm font-semibold text-[var(--color-surface)]">A</div>
+        <div className={cx('flex h-7 w-7 items-center justify-center rounded-md text-sm font-semibold text-[var(--color-text)] transition-colors', wc.accent)}>A</div>
         <span className="text-[15px] font-semibold tracking-tight">Aayama</span>
       </div>
 
@@ -42,10 +53,10 @@ export function Sidebar() {
         <select
           value={activeWorkspaceId}
           onChange={(e) => setActiveWorkspace(e.target.value)}
-          className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface-muted)] px-2 py-1.5 text-sm outline-none focus:border-[var(--color-border-strong)]"
+          className={cx('mt-1 w-full rounded-md border px-2 py-1.5 text-sm outline-none transition-colors', wc.border, wc.bg)}
         >
-          {WORKSPACES.map((w) => (
-            <option key={w.id} value={w.id}>{w.label}</option>
+          {workspaces.map((w) => (
+            <option key={w.id} value={w.id}>{WORKSPACE_LABELS[w.type] ?? w.name}</option>
           ))}
         </select>
       </div>
@@ -60,7 +71,7 @@ export function Sidebar() {
       </button>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2">
-        {NAV.filter((n) => !n.moduleKey || moduleVisibility[n.moduleKey] !== false).map((item) => {
+        {NAV.filter((n) => !n.moduleKey || moduleVisibility?.[n.moduleKey] !== false).map((item) => {
           const Icon = item.icon
           const { to, label } = item
           return (
@@ -71,7 +82,7 @@ export function Sidebar() {
             className={({ isActive }) => cx(
               'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors',
               isActive
-                ? 'bg-[var(--color-surface-sunken)] font-medium text-[var(--color-text)]'
+                ? cx(wc.bg, 'font-medium text-[var(--color-text)]')
                 : 'text-[var(--color-text-muted)] hover:bg-[var(--color-surface-sunken)]',
             )}
           >
@@ -95,11 +106,17 @@ export function Sidebar() {
         </NavLink>
         <div className="mt-1 flex items-center gap-2 rounded-md px-2.5 py-1.5">
           <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-surface-sunken)] text-xs font-medium">
-            BM
+            {userInitials}
           </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium leading-tight">Madhuchandra</p>
-            <p className="truncate text-[11px] leading-tight text-[var(--color-text-faint)]">bmmadhuchandra@cfoverseglobal.com</p>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium leading-tight">{session ? session.user.email : 'Madhuchandra'}</p>
+            {session ? (
+              <button onClick={handleSignOut} className="mt-0.5 flex items-center gap-1 text-[11px] leading-tight text-[var(--color-text-faint)] hover:text-[var(--color-text)]">
+                <LogOut size={10} /> Sign out
+              </button>
+            ) : (
+              <p className="truncate text-[11px] leading-tight text-[var(--color-text-faint)]">bmmadhuchandra@cfoverseglobal.com</p>
+            )}
           </div>
         </div>
       </div>

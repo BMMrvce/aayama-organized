@@ -2,11 +2,12 @@
 // (see src/lib/supabase.ts) so the app is fully interactive out of the box.
 import { addDays, setHours, setMinutes, startOfWeek } from 'date-fns'
 import type {
-  EmailAccount, EmailMessage, HydrationLog, LearningResource, Meeting,
-  MoneyEntry, Note, Project, Task, WorkingHoursConfig, Workspace, YouTubeVideo,
+  Accomplishment, EmailAccount, EmailMessage, Habit, HabitLog, HydrationLog, LearningResource, Meeting,
+  MoneyEntry, MoodEntry, Note, Project, Task, WorkingHoursConfig, Workspace, YouTubeVideo,
 } from '@/types'
 
 const iso = (d: Date) => d.toISOString()
+const dateOnly = (d: Date) => iso(d).slice(0, 10)
 const today = new Date()
 const weekStart = startOfWeek(today, { weekStartsOn: 1 })
 const at = (dayOffset: number, hour: number, minute = 0) =>
@@ -174,10 +175,49 @@ export const seedMoneyEntries: MoneyEntry[] = [
 
 export const seedHydrationLogs: HydrationLog[] = []
 
+export const seedHabits: Habit[] = [
+  { id: 'habit-1', workspaceId: 'ws-personal', name: 'Read 20 minutes', createdAt: iso(addDays(today, -6)) },
+  { id: 'habit-2', workspaceId: 'ws-personal', name: 'Exercise', createdAt: iso(addDays(today, -6)) },
+]
+
+export const seedHabitLogs: HabitLog[] = [
+  { id: 'hlog-1', habitId: 'habit-1', date: dateOnly(addDays(today, -1)) },
+  { id: 'hlog-2', habitId: 'habit-1', date: dateOnly(addDays(today, -2)) },
+  { id: 'hlog-3', habitId: 'habit-1', date: dateOnly(addDays(today, -3)) },
+  { id: 'hlog-4', habitId: 'habit-2', date: dateOnly(addDays(today, -1)) },
+]
+
+export const seedMoodEntries: MoodEntry[] = [
+  { id: 'mood-1', workspaceId: 'ws-personal', date: dateOnly(addDays(today, -1)), mood: 4 },
+]
+
+export const seedAccomplishments: Accomplishment[] = [
+  { id: 'acc-1', workspaceId: 'ws-personal', date: dateOnly(addDays(today, -1)), text: 'Shipped the calendar module end to end.' },
+]
+
 export const defaultWorkingHours: WorkingHoursConfig = {
   workingDays: [1, 2, 3, 4, 5],
   startTime: '09:00',
   endTime: '18:00',
   breaks: [{ start: '13:00', end: '14:00' }],
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+}
+
+// Pure config constants (no Zustand dependency) so src/data/supabaseSync.ts
+// can import them without creating a store.ts <-> supabaseSync.ts cycle.
+export const DEFAULT_PROFESSIONAL_LAYOUT = ['todo', 'calendar', 'inbox', 'weekly']
+export const DEFAULT_PERSONAL_LAYOUT = ['todo', 'calendar', 'youtube', 'hydration']
+
+export const DEFAULT_SHORTCUTS: Record<string, string> = {
+  newTask: 't', newMeeting: 'm', openInbox: 'i', composeEmail: 'c', globalSearch: 's',
+}
+
+export const SHORTCUT_LABELS: Record<string, string> = {
+  newTask: 'New task', newMeeting: 'New meeting', openInbox: 'Open inbox',
+  composeEmail: 'Compose email', globalSearch: 'Global search',
+}
+
+/** Starting module set for a newly created workspace — independently editable per workspace afterward. */
+export const DEFAULT_MODULE_VISIBILITY: Record<string, boolean> = {
+  calendar: true, planner: true, projects: true, mails: true, notes: true, learning: true, money: true, habits: true,
 }

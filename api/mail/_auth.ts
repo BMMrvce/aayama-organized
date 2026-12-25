@@ -1,0 +1,55 @@
+// Shared by api/mail/sync.ts and api/mail/send.ts. These run with no browser
+// session, so each request carries the caller's own Supabase access token
+// (set by src/lib/hostingerConnect.ts) which we verify here, then use the
+// service-role key — the only role allowed to read email_accounts.credentials
+// (see supabase/migrations/0004_email_credentials_column_security.sql) — but
+// every query the caller makes with it must still filter by the verified
+// userId, since the service role itself bypasses Row Level Security entirely.
+import type { VercelRequest } from '@vercel/node'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+
+export async function authenticate(req: VercelRequest): Promise<{ userId: string; admin: SupabaseClient }> {
+  const header = req.headers.authorization
+  if (!header?.startsWith('Bearer ')) throw new Error('Missing Authorization header.')
+  const token = header.slice('Bearer '.length)
+
+  const supabaseUrl = process.env.VITE_SUPABASE_URL
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) throw new Error('Supabase is not configured on this deployment.')
+
+  const anonClient = createClient(supabaseUrl, anonKey)
+  const { data, error } = await anonClient.auth.getUser(token)
+  if (error || !data.user) throw new Error('Invalid session.')
+
+  const admin = createClient(supabaseUrl, serviceRoleKey)
+  return { userId: data.user.id, admin }
+}
+
+interface ImapSmtpCredentials {
+  imapHost: string
+  imapPort: number
+  smtpHost: string
+  smtpPort: number
+  username: string
+  password: string
+}
+
+/** The caller's connected Hostinger (IMAP/SMTP) account, verified to belong to them via their own workspaces. */
+export async function findConnectedImapAccount(admin: SupabaseClient, userId: string) {
+  const { data: workspaces } = await admin.from('workspaces').select('id').eq('owner_id', userId)
+  const workspaceIds = (workspaces ?? []).map((w: { id: string }) => w.id)
+  if (workspaceIds.length === 0) return null
+
+  const { data: account } = await admin
+    .from('email_accounts')
+    .select('id, workspace_id, email_address, credentials')
+    .in('workspace_id', workspaceIds)
+    .eq('provider', 'imap')
+    .eq('connected', true)
+    .limit(1)
+    .maybeSingle()
+  if (!account?.credentials) return null
+
+  return account as { id: string; workspace_id: string; email_address: string; credentials: ImapSmtpCredentials }
+}

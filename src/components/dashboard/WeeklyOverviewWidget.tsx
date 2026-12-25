@@ -8,6 +8,9 @@ import { ProjectBadge } from '@/components/shared/ProjectBadge'
 
 export function WeeklyOverviewWidget({ workspaceId }: { workspaceId: string }) {
   const { tasks, meetings, workingHours } = useAppStore()
+  // Working hours are a professional-workspace concept — a personal to-do
+  // list isn't bounded by 9-5, so skip the "overloaded day" capacity math.
+  const isProfessional = useAppStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.type === 'professional')
   const navigate = useNavigate()
   const [selected, setSelected] = useState<Date | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -27,17 +30,17 @@ export function WeeklyOverviewWidget({ workspaceId }: { workspaceId: string }) {
   })()
 
   const perDay = days.map((d) => {
-    const isWorking = workingHours.workingDays.includes(d.getDay())
+    const isWorking = !isProfessional || workingHours.workingDays.includes(d.getDay())
     const dayTasks = tasks.filter((t) => t.workspaceId === workspaceId
       && ((t.scheduledStart && isSameDay(new Date(t.scheduledStart), d)) || (!t.scheduledStart && t.deadline && isSameDay(new Date(t.deadline), d))))
     const dayMeetings = meetings.filter((m) => m.workspaceId === workspaceId && isSameDay(new Date(m.start), d))
     const taskMinutes = dayTasks.reduce((s, t) => s + (t.estimatedMinutes ?? 0), 0)
     const meetingMinutes = dayMeetings.reduce((s, m) => s + (new Date(m.end).getTime() - new Date(m.start).getTime()) / 60000, 0)
     const workload = taskMinutes + meetingMinutes
-    const available = isWorking ? dailyMinutesAvailable : 0
+    const available = !isProfessional ? Infinity : isWorking ? dailyMinutesAvailable : 0
     return {
       date: d, tasks: dayTasks, meetings: dayMeetings,
-      workload, available, overloaded: isWorking && workload > available,
+      workload, available, overloaded: isProfessional && isWorking && workload > available,
       deadlines: dayTasks.filter((t) => t.deadline && isSameDay(new Date(t.deadline), d)).length,
     }
   })

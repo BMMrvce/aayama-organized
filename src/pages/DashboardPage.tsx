@@ -7,7 +7,7 @@ import { CompactCalendarWidget } from '@/components/dashboard/CompactCalendarWid
 import { InboxWidget } from '@/components/dashboard/InboxWidget'
 import { WeeklyOverviewWidget } from '@/components/dashboard/WeeklyOverviewWidget'
 import { YouTubeWidget } from '@/components/dashboard/YouTubeWidget'
-import { HydrationWidget } from '@/components/dashboard/HydrationWidget'
+import { HabitMoodWidget } from '@/components/dashboard/HabitMoodWidget'
 import { cx } from '@/lib/utils'
 
 const PROFESSIONAL_WIDGETS: Record<string, { title: string; render: (ws: string) => ReactNode }> = {
@@ -21,7 +21,10 @@ const PERSONAL_WIDGETS: Record<string, { title: string; render: (ws: string) => 
   todo: { title: 'Personal To-do', render: (ws) => <DailyTodoWidget workspaceId={ws} /> },
   calendar: { title: 'Personal Calendar', render: (ws) => <CompactCalendarWidget workspaceId={ws} /> },
   youtube: { title: 'YouTube Watch Later', render: () => <YouTubeWidget /> },
-  hydration: { title: 'Hydration Tracker', render: () => <HydrationWidget /> },
+  // Key kept as "hydration" (not renamed) so existing persisted dashboardLayout
+  // orders — demo localStorage or an already-bootstrapped Supabase account —
+  // keep pointing at a real widget instead of silently losing this slot.
+  hydration: { title: 'Habits, Mood & Wins', render: () => <HabitMoodWidget /> },
 }
 
 export function DashboardPage() {
@@ -30,8 +33,11 @@ export function DashboardPage() {
   const setDashboardLayout = useAppStore((s) => s.setDashboardLayout)
   const resetDashboardLayout = useAppStore((s) => s.resetDashboardLayout)
   const [editing, setEditing] = useState(false)
-
-  const kind: 'professional' | 'personal' = activeWorkspaceId === 'ws-personal' ? 'personal' : 'professional'
+  // Real (connected-mode) workspace ids are server-generated UUIDs, not the
+  // demo-mode literal 'ws-personal' — derive the dashboard kind from the
+  // workspace's actual type so this works in both modes.
+  const activeWorkspaceType = useAppStore((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.type)
+  const kind: 'professional' | 'personal' = activeWorkspaceType === 'personal' ? 'personal' : 'professional'
   const widgetMap = kind === 'personal' ? PERSONAL_WIDGETS : PROFESSIONAL_WIDGETS
   const order = dashboardLayout[kind]
 

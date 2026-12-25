@@ -3,7 +3,11 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAppStore } from '@/data/store'
 import { cx, formatDateShort } from '@/lib/utils'
-import type { EmailFolder } from '@/types'
+import { sendViaHostinger } from '@/lib/hostingerConnect'
+import { useToast } from '@/components/toast/ToastProvider'
+import type { EmailFolder, EmailMessage } from '@/types'
+
+type ComposeContext = { kind: 'new' } | { kind: 'reply' | 'forward'; original: EmailMessage }
 
 export function MailsPage() {
   const { emails, emailAccounts, markEmailRead, projects } = useAppStore()
@@ -11,7 +15,7 @@ export function MailsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [params, setParams] = useSearchParams()
-  const [composing, setComposing] = useState(params.get('compose') === '1')
+  const [compose, setCompose] = useState<ComposeContext | null>(params.get('compose') === '1' ? { kind: 'new' } : null)
 
   const filtered = useMemo(() => emails
     .filter((e) => e.folder === folder)
@@ -27,7 +31,7 @@ export function MailsPage() {
   }
 
   function openCompose() {
-    setComposing(true)
+    setCompose({ kind: 'new' })
     if (params.get('compose')) { params.delete('compose'); setParams(params, { replace: true }) }
   }
 
@@ -90,8 +94,8 @@ export function MailsPage() {
             </div>
             <div className="flex-1 overflow-y-auto p-4 text-sm leading-relaxed whitespace-pre-wrap">{selected.body}</div>
             <div className="flex gap-2 border-t border-[var(--color-border)] p-3">
-              <button className="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs"><Reply size={13} /> Reply</button>
-              <button className="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs"><Send size={13} /> Forward</button>
+              <button onClick={() => setCompose({ kind: 'reply', original: selected })} className="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs hover:bg-[var(--color-surface-sunken)]"><Reply size={13} /> Reply</button>
+              <button onClick={() => setCompose({ kind: 'forward', original: selected })} className="flex items-center gap-1 rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs hover:bg-[var(--color-surface-sunken)]"><Send size={13} /> Forward</button>
               {selected.hasAttachments && <span className="ml-auto flex items-center gap-1 text-xs text-[var(--color-text-faint)]"><Paperclip size={13} /> Attachment</span>}
             </div>
           </>
@@ -100,23 +104,48 @@ export function MailsPage() {
         )}
       </div>
 
-      {composing && <ComposeModal onClose={() => setComposing(false)} />}
+      {compose && <ComposeModal context={compose} onClose={() => setCompose(null)} />}
     </div>
   )
 }
 
-function ComposeModal({ onClose }: { onClose: () => void }) {
+function ComposeModal({ context, onClose }: { context: ComposeContext; onClose: () => void }) {
   const addEmail = useAppStore((s) => s.addEmail)
-  const [to, setTo] = useState('')
-  const [subject, setSubject] = useState('')
-  const [body, setBody] = useState('')
+  const addEmailLocal = useAppStore((s) => s.addEmailLocal)
+  const hostingerConnected = useAppStore((s) => s.emailAccounts.some((a) => a.provider === 'imap' && a.connected))
+  const { showToast } = useToast()
+  const original = context.kind !== 'new' ? context.original : undefined
+  const [to, setTo] = useState(context.kind === 'reply' ? original!.sender : '')
+  const [subject, setSubject] = useState(
+    context.kind === 'reply' ? `Re: ${original!.subject}`
+      : context.kind === 'forward' ? `Fwd: ${original!.subject}`
+        : '',
+  )
+  const [body, setBody] = useState(
+    original ? `\n\n---- ${context.kind === 'reply' ? 'On' : 'Forwarded message from'} ${original.sender} ----\n${original.body}` : '',
+  )
+  const [sending, setSending] = useState(false)
 
   function saveDraft() {
-    addEmail({ folder: 'drafts', subject: subject || '(no subject)', recipients: to.split(',').map((s) => s.trim()).filter(Boolean), body, bodyPreview: body.slice(0, 80) })
+    addEmail({ folder: 'drafts', subject: subject || '(no subject)', recipients: to.split(',').map((s) => s.trim()).filter(Boolean), body, bodyPreview: body.slice(0, 80), projectId: original?.projectId })
     onClose()
   }
-  function send() {
-    addEmail({ folder: 'sent', subject: subject || '(no subject)', recipients: to.split(',').map((s) => s.trim()).filter(Boolean), body, bodyPreview: body.slice(0, 80) })
+  async function send() {
+    const recipients = to.split(',').map((s) => s.trim()).filter(Boolean)
+    if (hostingerConnected) {
+      setSending(true)
+      try {
+        const sent = await sendViaHostinger({ to: recipients, subject: subject || '(no subject)', body })
+        addEmailLocal(sent)
+        onClose()
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Send failed.', 'warning')
+      } finally {
+        setSending(false)
+      }
+      return
+    }
+    addEmail({ folder: 'sent', subject: subject || '(no subject)', recipients, body, bodyPreview: body.slice(0, 80), projectId: original?.projectId })
     onClose()
   }
 
@@ -131,8 +160,10 @@ function ComposeModal({ onClose }: { onClose: () => void }) {
         <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className="border-b border-[var(--color-border)] px-3 py-2 text-sm outline-none" />
         <textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your message…" className="flex-1 resize-none px-3 py-2 text-sm outline-none" />
         <div className="flex justify-end gap-2 border-t border-[var(--color-border)] p-2.5">
-          <button onClick={saveDraft} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs">Save draft</button>
-          <button onClick={send} className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-medium text-[var(--color-surface)]">Send</button>
+          <button onClick={saveDraft} disabled={sending} className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs disabled:opacity-50">Save draft</button>
+          <button onClick={send} disabled={sending} className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-xs font-medium text-[var(--color-surface)] disabled:opacity-50">
+            {sending ? 'Sending…' : 'Send'}
+          </button>
         </div>
       </div>
     </div>

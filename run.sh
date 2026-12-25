@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
-# Runs Aayama locally in "demo mode" — no Supabase project required.
-#
-# Demo mode is the default whenever VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY
-# aren't set (see src/lib/supabase.ts), so this script simply makes sure no
-# stray .env with those values is picked up, installs dependencies if needed,
-# and starts the Vite dev server.
+# Runs Aayama locally. By default this respects .env — if VITE_SUPABASE_URL /
+# VITE_SUPABASE_ANON_KEY are set there, the app connects to that Supabase
+# project (sign-in required); otherwise it falls back to local "demo mode"
+# automatically (see src/lib/supabase.ts). Pass --demo to force demo mode
+# even when .env has real credentials.
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
 PORT="${PORT:-5173}"
 
-# Make sure demo mode is forced even if a .env with real Supabase credentials
-# exists locally — comment this block out if you want to test the connected,
-# non-demo codepath instead.
-unset VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY 2>/dev/null || true
+if [ "${1:-}" = "--demo" ]; then
+  # Vite's dotenv loader only yields to a shell env var that is exported with
+  # a value — an unset variable has no priority and .env's value flows
+  # through untouched. Exporting empty strings is what actually overrides it.
+  export VITE_SUPABASE_URL="" VITE_SUPABASE_ANON_KEY=""
+  echo "Forcing demo mode (--demo passed)."
+fi
 
 if [ ! -d node_modules ]; then
   echo "Installing dependencies…"
@@ -22,8 +24,7 @@ if [ ! -d node_modules ]; then
 fi
 
 echo ""
-echo "Starting Aayama in demo mode (local data only, no Supabase needed)."
-echo "Open http://localhost:${PORT} once the server is ready."
+echo "Starting Aayama. Open http://localhost:${PORT} once the server is ready."
 echo ""
 
 exec npm run dev -- --port "$PORT"

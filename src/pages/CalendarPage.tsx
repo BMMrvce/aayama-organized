@@ -10,7 +10,7 @@ import { TimeGridView } from '@/components/calendar/TimeGridView'
 import { EventDetailPanel } from '@/components/calendar/EventDetailPanel'
 import { DayDetailPanel } from '@/components/calendar/DayDetailPanel'
 import { useQuickCreate } from '@/components/quick-create/QuickCreateProvider'
-import { cx } from '@/lib/utils'
+import { cx, workspaceColorClasses } from '@/lib/utils'
 import type { Meeting, Task } from '@/types'
 
 type ViewMode = 'month' | 'week' | 'day'
@@ -18,7 +18,9 @@ type ViewMode = 'month' | 'week' | 'day'
 interface CalendarNavState { date?: string; view?: ViewMode }
 
 export function CalendarPage() {
-  const { tasks, meetings, activeWorkspaceId } = useAppStore()
+  const { tasks, meetings, activeWorkspaceId, workspaces } = useAppStore()
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId)
+  const wc = workspaceColorClasses(activeWorkspace?.type ?? 'professional')
   const location = useLocation()
   const navState = location.state as CalendarNavState | null
   const [view, setView] = useState<ViewMode>(navState?.view ?? 'month')
@@ -68,7 +70,12 @@ export function CalendarPage() {
             <button onClick={() => setCursor(new Date())} className="rounded-md border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-surface)]">Today</button>
             <button onClick={() => navigate(1)} className="rounded p-1 hover:bg-[var(--color-surface)]"><ChevronRight size={16} /></button>
           </div>
-          <span className="text-sm text-[var(--color-text-muted)]">{label}</span>
+          <span
+            className={view === 'month' ? cx('text-xl tracking-wide', wc.text) : 'text-sm text-[var(--color-text-muted)]'}
+            style={view === 'month' ? { fontFamily: 'var(--font-retro)' } : undefined}
+          >
+            {label}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex rounded-md border border-[var(--color-border)] p-0.5">

@@ -6,12 +6,13 @@ import { projectColorClasses, formatDateShort } from '@/lib/utils'
 
 export function ProjectsPage() {
   const activeWorkspaceId = useAppStore((s) => s.activeWorkspaceId)
-  const projects = useAppStore((s) => s.projects.filter((p) => p.workspaceId === activeWorkspaceId))
+  const allProjects = useAppStore((s) => s.projects)
   const tasks = useAppStore((s) => s.tasks)
   const addProject = useAppStore((s) => s.addProject)
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
+  const projects = allProjects.filter((p) => p.workspaceId === activeWorkspaceId)
 
   function create() {
     if (!name.trim()) return

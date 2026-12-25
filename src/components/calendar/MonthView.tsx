@@ -2,7 +2,7 @@ import {
   eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek,
 } from 'date-fns'
 import { useAppStore } from '@/data/store'
-import { cx, formatTime } from '@/lib/utils'
+import { cx, formatTime, projectColorClasses } from '@/lib/utils'
 import { ProjectDot } from '@/components/shared/ProjectBadge'
 import type { Meeting, Task } from '@/types'
 
@@ -15,7 +15,7 @@ export function MonthView({
   onCreateAt: (date: Date) => void
   onSelectDay: (date: Date) => void
 }) {
-  const { tasks, meetings } = useAppStore()
+  const { tasks, meetings, projects } = useAppStore()
   const days = eachDayOfInterval({
     start: startOfWeek(startOfMonth(month), { weekStartsOn: 1 }),
     end: endOfWeek(endOfMonth(month), { weekStartsOn: 1 }),
@@ -47,12 +47,16 @@ export function MonthView({
                     <span className="truncate">{formatTime(m.start)} {m.title}</span>
                   </button>
                 ))}
-                {dayTasks.slice(0, 2).map((t) => (
-                  <button key={t.id} onClick={(e) => { e.stopPropagation(); onSelectEvent({ task: t }) }} className={cx('flex w-full items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[10px]', t.status === 'done' ? 'bg-[var(--color-completed-bg)] text-[var(--color-completed)]' : 'bg-[var(--color-task-bg)] text-[var(--color-task)]')}>
-                    <ProjectDot projectId={t.projectId} />
-                    <span className="truncate">{t.title}</span>
-                  </button>
-                ))}
+                {dayTasks.slice(0, 2).map((t) => {
+                  const project = projects.find((p) => p.id === t.projectId)
+                  const pc = projectColorClasses(project?.color ?? 'project-1')
+                  return (
+                    <button key={t.id} onClick={(e) => { e.stopPropagation(); onSelectEvent({ task: t }) }} className={cx('flex w-full items-center gap-1 truncate rounded px-1 py-0.5 text-left text-[10px]', t.status === 'done' ? 'bg-[var(--color-completed-bg)] text-[var(--color-completed)] line-through opacity-70' : cx(pc.bg, pc.text))}>
+                      <ProjectDot projectId={t.projectId} />
+                      <span className="truncate">{t.title}</span>
+                    </button>
+                  )
+                })}
                 {(dayTasks.length + dayMeetings.length) > 4 && (
                   <p className="px-1 text-[10px] text-[var(--color-text-faint)]">+{dayTasks.length + dayMeetings.length - 4} more</p>
                 )}

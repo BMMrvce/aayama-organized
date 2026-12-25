@@ -5,5 +5,12 @@
   "framework": "vite",
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ],
+  "functions": {
+    "api/mail/sync.ts": { "maxDuration": 60 },
+    "api/mail/send.ts": { "maxDuration": 60 }
+  },
+  "crons": [
+    { "path": "/api/cron/daily-work-update", "schedule": "0 * * * *" }
   ]
 }
