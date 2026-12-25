@@ -44,7 +44,7 @@ export function Sidebar() {
   return (
     <aside className={cx('flex h-full w-60 shrink-0 flex-col border-r-4 bg-[var(--color-surface)] transition-colors', wc.border)}>
       <div className="flex items-center gap-2 px-4 py-4">
-        <div className={cx('flex h-7 w-7 items-center justify-center rounded-md text-sm font-semibold text-[var(--color-text)] transition-colors', wc.accent)}>A</div>
+        <div className={cx('flex h-7 w-7 items-center justify-center rounded-md text-sm font-semibold text-white transition-colors', wc.accent)}>A</div>
         <span className="text-[15px] font-semibold tracking-tight">Aayama</span>
       </div>
 

@@ -1,38 +1,41 @@
 @import "tailwindcss";
 
 @theme {
-  /* ---- Global color system (per spec) ---- */
+  /* ---- Global color system (vibrant) ---- */
   --color-task: #2563eb;        /* Blue — tasks */
-  --color-task-bg: #eff4fe;
+  --color-task-bg: #e0ebfe;
   --color-meeting: #ea580c;     /* Orange — meetings */
-  --color-meeting-bg: #fdf1e8;
+  --color-meeting-bg: #fde6d2;
   --color-completed: #16a34a;   /* Green — completed */
-  --color-completed-bg: #eefbf1;
-  --color-unscheduled: #6b7280; /* Muted grey — unscheduled */
+  --color-completed-bg: #dcf8e6;
+  --color-unscheduled: #6b7280; /* Muted grey — unscheduled, deliberately not vibrant */
   --color-unscheduled-bg: #f3f4f6;
 
-  /* Pastel project palette — auto-assigned round robin, never user-chosen */
-  --color-project-1: #a7b8e8;
-  --color-project-2: #b9ddc8;
-  --color-project-3: #f0c9a0;
-  --color-project-4: #e3b8d8;
-  --color-project-5: #9fd3dc;
-  --color-project-6: #e8c8c8;
-  --color-project-7: #c9c3ea;
-  --color-project-8: #d7dba0;
+  /* Saturated categorical project palette — auto-assigned round robin, never user-chosen */
+  --color-project-1: #4f6bed;
+  --color-project-2: #10b981;
+  --color-project-3: #f59e0b;
+  --color-project-4: #e0469e;
+  --color-project-5: #06b6d4;
+  --color-project-6: #ef4444;
+  --color-project-7: #8b5cf6;
+  --color-project-8: #84cc16;
 
-  /* Pastel workspace palette — one hue per workspace type, used anywhere the
-     UI needs to say "which workspace is this" at a glance (sidebar accents,
-     active nav state, calendar header). Paired with white/near-white
-     surfaces everywhere else, so these stay accents, not a full retheme. */
-  --color-workspace-professional: #a7c7e8;
-  --color-workspace-professional-bg: #eef5fc;
-  --color-workspace-personal: #f0b8ad;
-  --color-workspace-personal-bg: #fdf0ed;
-  --color-workspace-learning: #b9ddc0;
-  --color-workspace-learning-bg: #eef9f0;
+  /* Vibrant workspace palette — one hue per workspace type, used anywhere
+     the UI needs to say "which workspace is this" at a glance (sidebar
+     accents, active nav state, calendar header) and drives --color-accent
+     (see the [data-workspace] rules below), so primary buttons/focus rings
+     shift with the active workspace too. */
+  --color-workspace-professional: #4f46e5;
+  --color-workspace-professional-bg: #e5e3fc;
+  --color-workspace-personal: #e11d6e;
+  --color-workspace-personal-bg: #fbdce9;
+  --color-workspace-learning: #0d9488;
+  --color-workspace-learning-bg: #d7f3ef;
 
+  /* Playful display face for calendar headers; Space Grotesk for page titles/section headers (see the h1 rule below). */
   --font-retro: "Righteous", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
 
   /* Neutral surface system */
   --color-surface: #ffffff;
@@ -43,9 +46,11 @@
   --color-text: #18181b;
   --color-text-muted: #6b7280;
   --color-text-faint: #9ca3af;
-  --color-accent: #111827;
+  /* Default accent (login/no workspace context yet); overridden per active
+     workspace below once one is selected. */
+  --color-accent: #4f46e5;
 
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -74,6 +79,15 @@
   --color-accent: #f4f4f5;
 }
 
+/* Ties primary buttons, focus rings, etc. (anything using var(--color-accent))
+   to the active workspace, set as a data attribute on <html> by AppLayout.
+   Uses :root (not `html`) so its specificity matches the dark-mode blocks
+   above (:root[data-theme="dark"] etc.) rather than losing to them — with
+   equal specificity, being later in source order is what makes this win. */
+:root[data-workspace="professional"] { --color-accent: var(--color-workspace-professional); }
+:root[data-workspace="personal"] { --color-accent: var(--color-workspace-personal); }
+:root[data-workspace="learning"] { --color-accent: var(--color-workspace-learning); }
+
 html, body, #root {
   height: 100%;
 }
@@ -93,6 +107,16 @@ body {
 @layer base {
   * {
     border-color: var(--color-border);
+  }
+
+  /* Every page title in the app is an <h1> with its own size utility class
+     (text-lg, etc.) — giving the tag itself the display face and the active
+     workspace's accent color lands a vibrant, consistent header everywhere
+     without touching each page. */
+  h1 {
+    font-family: var(--font-display);
+    color: var(--color-accent);
+    letter-spacing: -0.01em;
   }
 }
 

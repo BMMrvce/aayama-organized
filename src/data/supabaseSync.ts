@@ -333,15 +333,19 @@ const DEFAULT_SETTINGS: Record<string, unknown> = {
   reportsEnabled: true,
 }
 
-async function insertDefaultWorkspacesAndSettings(userId: string): Promise<Workspace[]> {
-  const toCreate: { type: WorkspaceType; name: string }[] = [
-    { type: 'professional', name: 'Professional' },
-    { type: 'personal', name: 'Personal' },
-    { type: 'learning', name: 'Learning' },
-  ]
+/**
+ * Creates a brand-new account's workspaces, settings, and starter rows, from
+ * the choices made in the onboarding wizard (src/components/auth/OnboardingWizard.tsx) —
+ * which workspace names to use and which modules should start visible.
+ */
+export async function completeOnboarding(
+  userId: string,
+  options: { names: Record<WorkspaceType, string>; moduleVisibility: Record<string, boolean> },
+): Promise<Workspace[]> {
+  const toCreate: WorkspaceType[] = ['professional', 'personal', 'learning']
   const { data: wsRows, error: wsError } = await supabase!
     .from('workspaces')
-    .insert(toCreate.map((w) => ({ owner_id: userId, name: w.name, type: w.type })))
+    .insert(toCreate.map((type) => ({ owner_id: userId, name: options.names[type], type })))
     .select('*')
   if (wsError || !wsRows) raise('create default workspaces', wsError)
   const workspaces = wsRows.map((r) => fromRow<Workspace>(r) as Workspace)
@@ -365,23 +369,24 @@ async function insertDefaultWorkspacesAndSettings(userId: string): Promise<Works
 
   const { error: settingsError } = await supabase!.from('settings').insert([
     ...Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ workspace_id: professional.id, key, value })),
-    // One independent moduleVisibility row per workspace, not just the professional one.
-    ...workspaces.map((w) => ({ workspace_id: w.id, key: 'moduleVisibility', value: DEFAULT_MODULE_VISIBILITY })),
+    // One independent moduleVisibility row per workspace, not just the professional one — all
+    // three start with the same choices from the wizard; each can be toggled separately later.
+    ...workspaces.map((w) => ({ workspace_id: w.id, key: 'moduleVisibility', value: options.moduleVisibility })),
   ])
   if (settingsError) raise('create default settings', settingsError)
 
   return workspaces
 }
 
-export async function loadAllForUser(): Promise<HydratedData> {
+export async function loadAllForUser(): Promise<HydratedData | { needsOnboarding: true }> {
   const userId = getCurrentUserId()
   if (!supabase || !userId) throw new Error('No signed-in Supabase session.')
 
   const { data: workspaceRows, error: workspaceError } = await supabase.from('workspaces').select('*')
   if (workspaceError) raise('load workspaces', workspaceError)
-  let workspaces = (workspaceRows ?? []).map((r) => fromRow<Workspace>(r) as Workspace)
+  const workspaces = (workspaceRows ?? []).map((r) => fromRow<Workspace>(r) as Workspace)
   if (workspaces.length === 0) {
-    workspaces = await insertDefaultWorkspacesAndSettings(userId)
+    return { needsOnboarding: true }
   }
   const professional = workspaces.find((w) => w.type === 'professional') ?? workspaces[0]
   const homeWorkspaceId = professional.id

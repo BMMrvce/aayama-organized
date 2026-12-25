@@ -1,10 +1,20 @@
+import { useEffect } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { useAppStore } from '@/data/store'
 import { isSupabaseConfigured } from '@/lib/supabase'
 
 export function AppLayout() {
   useKeyboardShortcuts()
+  const activeType = useAppStore((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId)?.type)
+
+  // Drives the [data-workspace] CSS rules in index.css (primary accent color,
+  // h1 color) so the whole app's vibrant accent shifts with the active workspace.
+  useEffect(() => {
+    if (activeType) document.documentElement.dataset.workspace = activeType
+    return () => { delete document.documentElement.dataset.workspace }
+  }, [activeType])
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[var(--color-surface-sunken)]">

@@ -5,6 +5,7 @@ import { useAppStore } from '@/data/store'
 import { loadAllForUser } from '@/data/supabaseSync'
 import { getCurrentSession, isSupabaseConfigured, sessionReady, subscribeToAuth } from '@/lib/supabaseAuth'
 import { LoginPage } from '@/pages/LoginPage'
+import { OnboardingWizard } from './OnboardingWizard'
 
 function FullScreenMessage({ children }: { children: ReactNode }) {
   return (
@@ -36,12 +37,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [])
 
   const userId = session?.user.id
-  const { isLoading: hydrating, isSuccess: hydrated, isError, error, refetch } = useQuery({
+  const { data: result, isLoading: hydrating, isSuccess: hydrated, isError, error, refetch } = useQuery({
     queryKey: ['supabase-hydrate', userId],
     queryFn: async () => {
       const data = await loadAllForUser()
+      if ('needsOnboarding' in data) return { onboarding: true as const }
       hydrateFromSupabase(data)
-      return true
+      return { onboarding: false as const }
     },
     enabled: isSupabaseConfigured && !!userId,
     staleTime: Infinity,
@@ -63,5 +65,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (hydrating || !hydrated) return <FullScreenMessage>Loading your workspace…</FullScreenMessage>
+  if (result.onboarding) return <OnboardingWizard userId={session.user.id} onComplete={() => refetch()} />
   return <>{children}</>
 }
