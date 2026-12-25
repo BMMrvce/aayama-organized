@@ -1,0 +1,14 @@
+name = "aayama-daily-work-update-cron"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Set this to your Vercel deployment's URL before deploying.
+[vars]
+TARGET_URL = "https://your-app.vercel.app/api/cron/daily-work-update"
+
+# Fires every hour — matches the hourly schedule the Vercel endpoint expects
+# (it self-filters to each workspace's own 5 PM local hour; see
+# api/cron/daily-work-update.ts). Vercel Hobby plans can't run cron this
+# often, so this worker replaces Vercel's own Cron Jobs feature for it.
+[triggers]
+crons = ["0 * * * *"]

@@ -1,22 +1,22 @@
-// Vercel Cron Job target — fires on the schedule in vercel.json ("crons").
-// Unlike api/generate.ts (called from an authenticated browser session), this
-// runs unattended with no user session, so it needs its own elevated
-// credentials to read across every account:
+// Cron target, fired hourly by the Cloudflare Worker in cloudflare-cron/ (not
+// Vercel's own Cron Jobs — Hobby plans can't schedule more often than daily,
+// which this needs). Unlike api/generate.ts (called from an authenticated
+// browser session), this runs unattended with no user session, so it needs
+// its own elevated credentials to read across every account:
 //   - SUPABASE_SERVICE_ROLE_KEY: a Postgres role that bypasses Row Level
 //     Security (find it in Supabase dashboard -> Settings -> API). Never
 //     expose this to the browser — server-side env var only.
-//   - CRON_SECRET: any string you choose, used only to stop randoms from
-//     hitting this URL directly (Vercel calls it with
-//     `Authorization: Bearer $CRON_SECRET` automatically once this env var
-//     is set on the project — see https://vercel.com/docs/cron-jobs/manage-cron-jobs#securing-cron-jobs).
+//   - CRON_SECRET: any string you choose, checked against the caller's
+//     `Authorization: Bearer $CRON_SECRET` header — set the same value here
+//     and as the Worker's CRON_SECRET secret (see cloudflare-cron/).
 //   - ANTHROPIC_API_KEY: same key api/generate.ts already uses.
 //
-// Runs hourly (see vercel.json) and, for each workspace with reports enabled,
-// checks whether it's currently the 5 PM hour in *that workspace's* configured
-// timezone — hourly resolution, not minute-precise ("5:55 PM" from the spec
-// lands somewhere in that hour's tick, not exactly on the minute). A daily
-// (rather than hourly) Vercel Cron plan limit would make this per-timezone
-// check moot — it'd just fire once for everyone at one fixed UTC time.
+// Runs hourly and, for each workspace with reports enabled, checks whether
+// it's currently the 5 PM hour in *that workspace's* configured timezone —
+// hourly resolution, not minute-precise ("5:55 PM" from the spec lands
+// somewhere in that hour's tick, not exactly on the minute). A daily
+// (rather than hourly) trigger would make this per-timezone check moot —
+// it'd just fire once for everyone at one fixed UTC time.
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { createClient } from '@supabase/supabase-js'
 
