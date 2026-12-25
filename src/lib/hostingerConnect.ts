@@ -30,6 +30,10 @@ export async function connectHostinger(creds: HostingerCredentials): Promise<voi
   if (!supabase) throw new Error('Supabase is not configured.')
   const workspaceId = homeWorkspaceId()
 
+  await authedFetch('/api/mail/verify', {
+    imapHost: creds.imapHost, imapPort: creds.imapPort, username: creds.username, password: creds.password,
+  })
+
   const { data: existing, error: findError } = await supabase
     .from('email_accounts').select('id').eq('workspace_id', workspaceId).eq('provider', 'imap').limit(1).maybeSingle()
   if (findError) throw findError

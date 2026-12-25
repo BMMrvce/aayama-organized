@@ -30,7 +30,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return
   }
 
-  const account = await findConnectedImapAccount(admin, userId)
+  let account: Awaited<ReturnType<typeof findConnectedImapAccount>>
+  try {
+    account = await findConnectedImapAccount(admin, userId)
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to look up the connected mailbox.' })
+    return
+  }
   if (!account) {
     res.status(400).json({ error: 'No connected Hostinger account found.' })
     return

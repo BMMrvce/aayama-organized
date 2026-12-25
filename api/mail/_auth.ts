@@ -37,11 +37,15 @@ interface ImapSmtpCredentials {
 
 /** The caller's connected Hostinger (IMAP/SMTP) account, verified to belong to them via their own workspaces. */
 export async function findConnectedImapAccount(admin: SupabaseClient, userId: string) {
-  const { data: workspaces } = await admin.from('workspaces').select('id').eq('owner_id', userId)
+  const { data: workspaces, error: workspacesError } = await admin.from('workspaces').select('id').eq('owner_id', userId)
+  // A query error (e.g. a bad/placeholder SUPABASE_SERVICE_ROLE_KEY, or the
+  // migrations never having been run) looks identical to "no rows" unless
+  // checked explicitly — surface it instead of silently reporting "not found".
+  if (workspacesError) throw new Error(`Could not look up workspaces: ${workspacesError.message}`)
   const workspaceIds = (workspaces ?? []).map((w: { id: string }) => w.id)
   if (workspaceIds.length === 0) return null
 
-  const { data: account } = await admin
+  const { data: account, error: accountError } = await admin
     .from('email_accounts')
     .select('id, workspace_id, email_address, credentials')
     .in('workspace_id', workspaceIds)
@@ -49,6 +53,7 @@ export async function findConnectedImapAccount(admin: SupabaseClient, userId: st
     .eq('connected', true)
     .limit(1)
     .maybeSingle()
+  if (accountError) throw new Error(`Could not look up the connected mailbox: ${accountError.message}`)
   if (!account?.credentials) return null
 
   return account as { id: string; workspace_id: string; email_address: string; credentials: ImapSmtpCredentials }
