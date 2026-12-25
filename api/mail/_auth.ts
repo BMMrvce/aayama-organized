@@ -1,10 +1,13 @@
-// Shared by api/mail/sync.ts and api/mail/send.ts. These run with no browser
-// session, so each request carries the caller's own Supabase access token
-// (set by src/lib/hostingerConnect.ts) which we verify here, then use the
-// service-role key — the only role allowed to read email_accounts.credentials
-// (see supabase/migrations/0004_email_credentials_column_security.sql) — but
-// every query the caller makes with it must still filter by the verified
-// userId, since the service role itself bypasses Row Level Security entirely.
+// Shared by api/mail/sync.ts, api/mail/send.ts, and api/oauth/google/*.ts.
+// These run with no browser session, so each request carries the caller's
+// own Supabase access token (set by src/lib/hostingerConnect.ts and
+// src/lib/googleAuth.ts) which we verify here, then use the service-role
+// key — the only role allowed to read email_accounts.credentials and
+// youtube_oauth_tokens.refresh_token (see
+// supabase/migrations/0004_email_credentials_column_security.sql and
+// 0006_youtube_oauth_tokens.sql) — but every query the caller makes with it
+// must still filter by the verified userId, since the service role itself
+// bypasses Row Level Security entirely.
 import type { VercelRequest } from '@vercel/node'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
@@ -57,4 +60,12 @@ export async function findConnectedImapAccount(admin: SupabaseClient, userId: st
   if (!account?.credentials) return null
 
   return account as { id: string; workspace_id: string; email_address: string; credentials: ImapSmtpCredentials }
+}
+
+/** The caller's "home" (professional) workspace id, or null if they have none yet. */
+export async function findHomeWorkspaceId(admin: SupabaseClient, userId: string): Promise<string | null> {
+  const { data, error } = await admin.from('workspaces').select('id, type').eq('owner_id', userId)
+  if (error) throw new Error(`Could not look up workspaces: ${error.message}`)
+  const workspaces = data ?? []
+  return (workspaces.find((w) => w.type === 'professional') ?? workspaces[0])?.id ?? null
 }

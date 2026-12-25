@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Check, RefreshCw } from 'lucide-react'
 import { useAppStore, DEFAULT_SHORTCUTS, SHORTCUT_LABELS } from '@/data/store'
 import { DEFAULT_MODULE_VISIBILITY } from '@/data/seed'
 import { getCurrentSession, isSupabaseConfigured } from '@/lib/supabaseAuth'
 import { isGoogleOAuthConfigured } from '@/lib/googleAuth'
-import { connectYouTube } from '@/lib/youtubeConnect'
+import { connectYouTube, disconnectYouTubeAccount, finishYouTubeConnect } from '@/lib/youtubeConnect'
 import { disconnectHostinger, syncHostingerInbox } from '@/lib/hostingerConnect'
 import { HostingerConnectModal } from '@/components/settings/HostingerConnectModal'
 import { useToast } from '@/components/toast/ToastProvider'
@@ -19,7 +20,7 @@ export function SettingsPage() {
     workingHours, updateWorkingHours, setModuleVisible,
     shortcuts, updateShortcut, resetShortcuts,
     workUpdateRecipients, workUpdateCc, updateWorkUpdateSettings, reportsEnabled, setReportsEnabled,
-    youtubeConnection, disconnectYouTube, emailAccounts,
+    youtubeConnection, emailAccounts,
   } = useAppStore()
   const activeWorkspaceId = useAppStore((s) => s.activeWorkspaceId)
   const activeWorkspace = useAppStore((s) => s.workspaces.find((w) => w.id === s.activeWorkspaceId))
@@ -29,6 +30,39 @@ export function SettingsPage() {
   const [syncingHostinger, setSyncingHostinger] = useState(false)
   const hostingerAccount = emailAccounts.find((a) => a.provider === 'imap')
   const { showToast } = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // Lands here after the Google consent redirect (api/oauth/google/callback.ts
+  // always sends the browser back to /settings?youtube=connected|error).
+  useEffect(() => {
+    const result = searchParams.get('youtube')
+    if (!result) return
+    const reason = searchParams.get('reason')
+    setSearchParams((params) => { params.delete('youtube'); params.delete('reason'); return params }, { replace: true })
+    if (result === 'connected') {
+      finishYouTubeConnect()
+        .then(() => showToast('YouTube connected.'))
+        .catch((err) => showToast(err instanceof Error ? err.message : 'Connected, but could not load your playlist.', 'warning'))
+    } else {
+      const messages: Record<string, string> = {
+        denied: 'Google sign-in was cancelled.',
+        'no-refresh-token': 'Google did not grant offline access — try disconnecting any prior access at myaccount.google.com/permissions and reconnecting.',
+        'no-workspace': 'No workspace found for your account.',
+        config: 'Google sign-in is not set up on this server.',
+        expired: 'That sign-in attempt expired — try again.',
+      }
+      showToast(messages[reason ?? ''] ?? 'Could not connect YouTube.', 'warning')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
+
+  async function handleYouTubeDisconnect() {
+    try {
+      await disconnectYouTubeAccount()
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not disconnect.', 'warning')
+    }
+  }
 
   async function handleHostingerSync() {
     setSyncingHostinger(true)
@@ -196,10 +230,13 @@ export function SettingsPage() {
                 )}
               </div>
               {youtubeConnection?.connected ? (
-                <button onClick={disconnectYouTube} className="rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-surface-sunken)]">Disconnect</button>
+                <button onClick={handleYouTubeDisconnect} className="rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-surface-sunken)]">Disconnect</button>
               ) : (
                 <button
-                  onClick={async () => { setConnectingYouTube(true); try { await connectYouTube() } catch { /* surfaced in Learning/Dashboard widgets */ } finally { setConnectingYouTube(false) } }}
+                  onClick={async () => {
+                    setConnectingYouTube(true)
+                    try { await connectYouTube() } catch (err) { showToast(err instanceof Error ? err.message : 'Could not start Google sign-in.', 'warning') } finally { setConnectingYouTube(false) }
+                  }}
                   disabled={connectingYouTube || !isGoogleOAuthConfigured}
                   className="rounded-md border border-[var(--color-border)] px-2.5 py-1 text-xs hover:bg-[var(--color-surface-sunken)] disabled:opacity-50"
                 >

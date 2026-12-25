@@ -1,11 +1,21 @@
-import { requestYouTubeAccessToken } from './googleAuth'
+import { disconnectYouTubeOAuth, requestYouTubeAccessToken, startYouTubeOAuth } from './googleAuth'
 import {
   addVideoToPlaylist, extractVideoId, findOrCreateAayamaPlaylist, getMyChannelTitle, listPlaylistVideos,
 } from './youtubeApi'
 import { useAppStore } from '@/data/store'
 
-/** Signs the user in, finds/creates the AAYAMA playlist, and syncs its videos into the store. */
+/** Kicks off the Google consent screen — a full page navigation, so nothing after this call runs. */
 export async function connectYouTube() {
+  await startYouTubeOAuth()
+}
+
+/**
+ * Runs once the browser lands back on `?youtube=connected` after Google
+ * consent (see src/pages/SettingsPage.tsx): finds/creates the AAYAMA
+ * playlist and syncs its videos into the store, now that
+ * api/oauth/google/callback.ts has already stored the refresh token.
+ */
+export async function finishYouTubeConnect() {
   const token = await requestYouTubeAccessToken()
   const [channelTitle, playlistId] = await Promise.all([
     getMyChannelTitle(token),
@@ -15,6 +25,11 @@ export async function connectYouTube() {
   const store = useAppStore.getState()
   store.connectYouTube({ connected: true, channelTitle, playlistId, lastSyncedAt: new Date().toISOString() })
   store.upsertYouTubeVideos(playlistId, videos)
+}
+
+export async function disconnectYouTubeAccount() {
+  await disconnectYouTubeOAuth()
+  useAppStore.getState().disconnectYouTube()
 }
 
 /** Re-pulls the AAYAMA playlist for an already-connected account. */

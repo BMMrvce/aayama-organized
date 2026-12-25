@@ -5,8 +5,8 @@
 // supabase/migrations/0004_email_credentials_column_security.sql) — actually
 // fetching/sending mail happens server-side in api/mail/*.ts, which read that
 // column using the service-role key, not the browser.
+import { authedFetch } from './apiFetch'
 import { supabase } from './supabase'
-import { getCurrentSession } from './supabaseAuth'
 import { useAppStore } from '@/data/store'
 import type { EmailMessage } from '@/types'
 
@@ -65,30 +65,6 @@ export async function disconnectHostinger(): Promise<void> {
   const { error } = await supabase.from('email_accounts').update({ connected: false, credentials: null }).eq('workspace_id', workspaceId).eq('provider', 'imap')
   if (error) throw error
   useAppStore.getState().setHostingerAccountLocal(null)
-}
-
-async function authedFetch(path: string, body?: unknown) {
-  const session = getCurrentSession()
-  if (!session) throw new Error('Not signed in.')
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${session.access_token}` },
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  const text = await res.text()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let data: any
-  try {
-    data = text ? JSON.parse(text) : {}
-  } catch {
-    throw new Error(
-      res.ok
-        ? `Request to ${path} returned an unreadable response.`
-        : `Request to ${path} failed (${res.status}), likely a server timeout. Try again.`,
-    )
-  }
-  if (!res.ok) throw new Error(data.error ?? `Request to ${path} failed.`)
-  return data
 }
 
 export async function syncHostingerInbox(): Promise<{ imported: number }> {
